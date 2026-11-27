@@ -1,30 +1,351 @@
+
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { todayISO } from '../utils/finance'
+import {
+  todayISO,
+  formatAmount,
+  parseAmount,
+  toTitleCase,
+} from '../utils/finance'
 import Modal from './Modal'
+
+const amountField = (label, value, onChange, required = true) => (
+  <label className="block space-y-1.5 text-sm text-slate-300">
+    {label}
+    <input
+      className="field"
+      inputMode="decimal"
+      value={formatAmount(value)}
+      onChange={event =>
+        onChange(event.target.value.replace(/[^\d.]/g, ''))
+      }
+      placeholder="0"
+      required={required}
+    />
+  </label>
+)
+
 export default function EmiForm({ onClose, onSave, initial }) {
-  const [form,setForm] = useState(initial || { name:'', lender:'', loanAmount:'', emiAmount:'', startDate:todayISO(), tenure:'12', paidInstallments:'0', paidAmount:'0', nextDate:todayISO(), note:'' })
-  const set=(k,v)=>setForm(f=>({...f,[k]:v}))
-  const submit=e=>{
-    e.preventDefault()
-    if(!form.name.trim() || Number(form.emiAmount)<=0 || Number(form.tenure)<=0 || Number(form.loanAmount)<=0) return toast.error('Please enter valid EMI details')
-    onSave({ ...form, loanAmount:Number(form.loanAmount), emiAmount:Number(form.emiAmount), tenure:Number(form.tenure), paidInstallments:Number(form.paidInstallments), paidAmount:Number(form.paidAmount) })
-    toast.success(initial?'EMI updated':'EMI added')
+  const [type, setType] = useState(initial?.type || 'loan')
+
+  const [form, setForm] = useState(() => ({
+    name: initial?.name || '',
+    lender: initial?.lender || '',
+    loanAmount: initial?.loanAmount ?? '',
+    emiAmount: initial?.emiAmount ?? '',
+    startDate: initial?.startDate || todayISO(),
+    tenure: initial?.tenure ?? '12',
+    paidInstallments: initial?.paidInstallments ?? '0',
+    paidAmount: initial?.paidAmount ?? '0',
+    nextDate: initial?.nextDate || todayISO(),
+    frequency: initial?.frequency || 'Daily',
+    totalAmount: initial?.totalAmount ?? '',
+    creditedAmount: initial?.creditedAmount ?? '',
+    payableAmount: initial?.payableAmount ?? '',
+    note: initial?.note || '',
+  }))
+
+  const set = (key, value) =>
+    setForm(current => ({ ...current, [key]: value }))
+
+  const isEditing = Boolean(initial?.id)
+
+  const submit = event => {
+    event.preventDefault()
+
+    const name = toTitleCase(form.name.trim())
+    if (!name) {
+      toast.error('Enter a name')
+      return
+    }
+
+    if (type === 'loan') {
+      const loanAmount = parseAmount(form.loanAmount)
+      const emiAmount = parseAmount(form.emiAmount)
+      const tenure = Number(form.tenure)
+      const paidInstallments = Number(form.paidInstallments)
+      const paidAmount = parseAmount(form.paidAmount)
+
+      if (
+        loanAmount <= 0 ||
+        emiAmount <= 0 ||
+        tenure <= 0 ||
+        paidInstallments < 0 ||
+        paidInstallments > tenure
+      ) {
+        toast.error('Please enter valid Loan details')
+        return
+      }
+
+      onSave({
+        ...form,
+        type: 'loan',
+        name,
+        lender: toTitleCase(form.lender.trim()),
+        loanAmount,
+        emiAmount,
+        tenure,
+        paidInstallments,
+        paidAmount,
+        nextDate: initial?.nextDate || form.nextDate,
+      })
+    }
+
+    if (type === 'finance') {
+      const totalAmount = parseAmount(form.totalAmount)
+      const creditedAmount = parseAmount(form.creditedAmount)
+      const payableAmount = parseAmount(form.payableAmount)
+      const paidAmount = parseAmount(form.paidAmount)
+
+      if (totalAmount <= 0 || creditedAmount <= 0 || payableAmount <= 0) {
+        toast.error('Enter valid Finance amounts')
+        return
+      }
+
+      onSave({
+        ...form,
+        type: 'finance',
+        name,
+        frequency: form.frequency,
+        totalAmount,
+        creditedAmount,
+        payableAmount,
+        paidAmount,
+        startDate: form.startDate,
+      })
+    }
+
+    if (type === 'other') {
+      const totalAmount = parseAmount(form.totalAmount)
+
+      if (totalAmount <= 0) {
+        toast.error('Enter a valid total amount')
+        return
+      }
+
+      onSave({
+        ...form,
+        type: 'other',
+        name,
+        totalAmount,
+        startDate: form.startDate,
+        note: form.note,
+      })
+    }
+
+    toast.success(isEditing ? 'EMI updated' : 'EMI added')
     onClose()
   }
-  return <Modal title={initial?'Edit EMI':'Add new EMI'} onClose={onClose} wide>
-    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-      <label className="space-y-1.5 text-sm text-slate-300">Loan name<input className="field" placeholder="Bike loan" value={form.name} onChange={e=>set('name',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Bank / lender<input className="field" placeholder="Bank or finance company" value={form.lender} onChange={e=>set('lender',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Original loan amount (₹)<input className="field" type="number" min="1" value={form.loanAmount} onChange={e=>set('loanAmount',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Monthly EMI (₹)<input className="field" type="number" min="1" value={form.emiAmount} onChange={e=>set('emiAmount',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">EMI start date<input className="field" type="date" value={form.startDate} onChange={e=>set('startDate',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Next payment date<input className="field" type="date" value={form.nextDate} onChange={e=>set('nextDate',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Total tenure (months)<input className="field" type="number" min="1" value={form.tenure} onChange={e=>set('tenure',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Paid installments<input className="field" type="number" min="0" max={form.tenure} value={form.paidInstallments} onChange={e=>set('paidInstallments',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300">Total paid amount (₹)<input className="field" type="number" min="0" value={form.paidAmount} onChange={e=>set('paidAmount',e.target.value)}/></label>
-      <label className="space-y-1.5 text-sm text-slate-300 sm:col-span-2">Note<input className="field" value={form.note} onChange={e=>set('note',e.target.value)} placeholder="Optional details"/></label>
-      <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary">Save EMI</button></div>
-    </form>
-  </Modal>
+
+  const headerActions = (
+    <>
+      <button type="button" className="btn-secondary px-3 py-2 text-xs" onClick={onClose}>
+        Cancel
+      </button>
+      <button type="submit" form="emi-entry-form" className="btn-primary px-3 py-2 text-xs">
+        {isEditing ? 'Save Changes' : 'Add EMI'}
+      </button>
+    </>
+  )
+
+  return (
+    <Modal
+      title={isEditing ? 'Edit EMI' : 'Add new EMI'}
+      onClose={onClose}
+      wide
+      headerActions={headerActions}
+    >
+      <form
+        id="emi-entry-form"
+        onSubmit={submit}
+        className="grid gap-4 sm:grid-cols-2"
+      >
+        <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
+          EMI Category
+          <select
+            className="field"
+            value={type}
+            disabled={isEditing}
+            onChange={event => setType(event.target.value)}
+          >
+            <option value="loan">Loan</option>
+            <option value="finance">Finance</option>
+            <option value="other">Other</option>
+          </select>
+          {isEditing && (
+            <p className="text-xs text-slate-500">
+              Category cannot be changed after creating this record.
+            </p>
+          )}
+        </label>
+
+        {type === 'loan' && (
+          <>
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Loan Name
+              <input
+                className="field"
+                placeholder="e.g. Bike Loan"
+                value={form.name}
+                onChange={event => set('name', event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Bank / Lender
+              <input
+                className="field"
+                placeholder="Bank or finance company"
+                value={form.lender}
+                onChange={event => set('lender', event.target.value)}
+              />
+            </label>
+
+            {amountField('Original Loan Amount (₹)', form.loanAmount, value => set('loanAmount', value))}
+            {amountField('Monthly EMI (₹)', form.emiAmount, value => set('emiAmount', value))}
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              EMI Start Date
+              <input
+                className="field"
+                type="date"
+                value={form.startDate}
+                onChange={event => set('startDate', event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Next Payment Date
+              <input
+                className="field"
+                type="date"
+                value={form.nextDate}
+                disabled={isEditing}
+                onChange={event => set('nextDate', event.target.value)}
+                required
+              />
+              <p className="text-xs text-slate-500">
+                {isEditing
+                  ? 'This date is automatically maintained.'
+                  : 'Choose the first upcoming payment date.'}
+              </p>
+            </label>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Total Tenure (Months)
+              <input
+                className="field"
+                type="number"
+                min="1"
+                value={form.tenure}
+                onChange={event => set('tenure', event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Paid Installments
+              <input
+                className="field"
+                type="number"
+                min="0"
+                max={form.tenure}
+                value={form.paidInstallments}
+                onChange={event => set('paidInstallments', event.target.value)}
+              />
+            </label>
+
+            <div className="sm:col-span-2">
+              {amountField('Total Paid Amount (₹)', form.paidAmount, value => set('paidAmount', value), false)}
+            </div>
+          </>
+        )}
+
+        {type === 'finance' && (
+          <>
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Finance Name
+              <input
+                className="field"
+                placeholder="e.g. Weekly Finance"
+                value={form.name}
+                onChange={event => set('name', event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Payment Type
+              <select
+                className="field"
+                value={form.frequency}
+                onChange={event => set('frequency', event.target.value)}
+              >
+                <option value="Daily">Daily</option>
+                <option value="Weekly">Weekly</option>
+              </select>
+            </label>
+
+            {amountField('Total Amount (₹)', form.totalAmount, value => set('totalAmount', value))}
+            {amountField('Credited Amount (₹)', form.creditedAmount, value => set('creditedAmount', value))}
+            {amountField('Payable Amount (₹)', form.payableAmount, value => set('payableAmount', value))}
+            {amountField('Paid Amount (₹)', form.paidAmount, value => set('paidAmount', value), false)}
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Start Date
+              <input
+                className="field"
+                type="date"
+                value={form.startDate}
+                onChange={event => set('startDate', event.target.value)}
+                required
+              />
+            </label>
+          </>
+        )}
+
+        {type === 'other' && (
+          <>
+            <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
+              Name
+              <input
+                className="field"
+                placeholder="Enter name"
+                value={form.name}
+                onChange={event => set('name', event.target.value)}
+                required
+              />
+            </label>
+
+            <div className="sm:col-span-2">
+              {amountField('Total Amount (₹)', form.totalAmount, value => set('totalAmount', value))}
+            </div>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Start Date
+              <input
+                className="field"
+                type="date"
+                value={form.startDate}
+                onChange={event => set('startDate', event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-sm text-slate-300">
+              Note
+              <input
+                className="field"
+                value={form.note}
+                onChange={event => set('note', event.target.value)}
+                placeholder="Optional details"
+              />
+            </label>
+          </>
+        )}
+      </form>
+    </Modal>
+  )
 }
