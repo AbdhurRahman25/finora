@@ -192,7 +192,7 @@ export default function Layout() {
           <Outlet />
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[#26354b] bg-[#0e1829]/95 px-2 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur-xl md:hidden">
+        <nav className="sticky top-[72px] z-30 grid grid-cols-5 border-b border-[#26354b] bg-[#0e1829]/95 px-1 py-2 backdrop-blur-xl md:hidden">
           {links.slice(0, 4).map(({ to, label, icon: Icon }) => (
             <NavLink
               end={to === '/'}
