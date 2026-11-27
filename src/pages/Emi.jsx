@@ -1,0 +1,28 @@
+import { useState } from 'react'
+import { Plus, CreditCard, CalendarDays, Pencil, Trash2, CircleDollarSign, CheckCircle2, Clock3, WalletCards } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { useFinance } from '../context/FinanceContext'
+import { getEmiStats, money, formatDate } from '../utils/finance'
+import EmiForm from '../components/EmiForm'
+import EmiPaymentForm from '../components/EmiPaymentForm'
+import StatCard from '../components/StatCard'
+export default function Emi(){
+ const {emis,addEmi,updateEmi,deleteEmi,recordEmiPayment}=useFinance()
+ const [edit,setEdit]=useState(null),[pay,setPay]=useState(null)
+ const active=emis.filter(e=>getEmiStats(e).balanceTenure>0)
+ const totalMonthly=active.reduce((s,e)=>s+Number(e.emiAmount),0)
+ const totalPending=active.reduce((s,e)=>s+getEmiStats(e).pendingAmount,0)
+ const totalPaid=emis.reduce((s,e)=>s+Number(e.paidAmount||0),0)
+ const remove=id=>{if(window.confirm('Delete this EMI account?')){deleteEmi(id);toast.success('EMI deleted')}}
+ return <div className="space-y-6"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="text-sm text-slate-400">Stay ahead of every monthly commitment</p><h2 className="mt-1 font-[Manrope] text-2xl font-extrabold">EMI management</h2></div><button className="btn-primary w-fit" onClick={()=>setEdit({})}><Plus size={17}/> Add EMI</button></div>
+ <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard title="Active EMIs" value={active.length} hint="Ongoing loan accounts" icon={CreditCard}/><StatCard title="Monthly commitment" value={money(totalMonthly)} hint="Total monthly EMI amount" type="balance" icon={CalendarDays}/><StatCard title="Total amount paid" value={money(totalPaid)} hint="Across all EMI accounts" type="income" icon={CheckCircle2}/><StatCard title="Pending amount" value={money(totalPending)} hint="Remaining scheduled payments" type="expense" icon={CircleDollarSign}/></div>
+ {emis.length?<div className="grid gap-4 xl:grid-cols-2">{emis.map(e=>{const s=getEmiStats(e),pct=s.totalPayable?Math.min(100,s.paidAmount/s.totalPayable*100):0;return <div className="panel p-5 sm:p-6" key={e.id}><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="rounded-xl bg-violet-400/10 p-3 text-violet-300"><WalletCards size={22}/></div><div><h3 className="font-[Manrope] font-bold">{e.name}</h3><p className="text-xs text-slate-500">{e.lender||'Lender not specified'}</p></div></div><div className="flex gap-1"><button onClick={()=>setEdit(e)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800"><Pencil size={16}/></button><button onClick={()=>remove(e.id)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-500/10 hover:text-rose-300"><Trash2 size={16}/></button></div></div>
+ <div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#0d1728] p-3"><p className="text-xs text-slate-500">Monthly EMI</p><p className="mt-1 text-xl font-extrabold">{money(e.emiAmount)}</p></div><div className="rounded-xl bg-[#0d1728] p-3"><p className="text-xs text-slate-500">Pending amount</p><p className="mt-1 text-xl font-extrabold text-rose-300">{money(s.pendingAmount)}</p></div></div>
+ <div className="mt-5"><div className="mb-2 flex justify-between text-xs"><span className="text-slate-400">Repayment progress</span><span className="font-bold text-emerald-300">{pct.toFixed(0)}%</span></div><div className="h-2.5 overflow-hidden rounded-full bg-[#0b1525]"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300" style={{width:`${pct}%`}}/></div><div className="mt-2 flex justify-between text-xs text-slate-500"><span>Paid {money(s.paidAmount)}</span><span>Scheduled {money(s.totalPayable)}</span></div></div>
+ <div className="mt-5 grid grid-cols-2 gap-y-3 border-t border-[#29384e] pt-4 text-xs"><div><p className="text-slate-500">Loan amount</p><p className="mt-1 font-semibold text-slate-200">{money(e.loanAmount)}</p></div><div><p className="text-slate-500">EMI start date</p><p className="mt-1 font-semibold text-slate-200">{formatDate(e.startDate)}</p></div><div><p className="text-slate-500">Tenure</p><p className="mt-1 font-semibold text-slate-200">{e.tenure} months</p></div><div><p className="text-slate-500">Balance tenure</p><p className="mt-1 font-semibold text-slate-200">{s.balanceTenure} months</p></div><div><p className="text-slate-500">Installments paid</p><p className="mt-1 font-semibold text-slate-200">{s.paidInstallments}/{e.tenure}</p></div><div><p className="text-slate-500">Next payment</p><p className="mt-1 font-semibold text-slate-200">{formatDate(e.nextDate)}</p></div></div>
+ <button disabled={!s.balanceTenure} onClick={()=>setPay(e)} className="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-40"><Plus size={16}/> Record EMI payment</button>
+ </div>})}</div>:<div className="panel p-12 text-center"><CreditCard className="mx-auto mb-3 text-slate-600" size={36}/><h3 className="font-bold">No EMI accounts yet</h3><p className="mt-1 text-sm text-slate-500">Add a loan to start tracking payments and balance tenure.</p><button className="btn-primary mt-4" onClick={()=>setEdit({})}><Plus size={16}/> Add your first EMI</button></div>}
+ {edit&&<EmiForm initial={edit.id?edit:undefined} onClose={()=>setEdit(null)} onSave={item=>edit.id?updateEmi(edit.id,item):addEmi(item)}/>}
+ {pay&&<EmiPaymentForm emi={pay} onClose={()=>setPay(null)} onSave={payment=>recordEmiPayment(pay.id,payment)}/>}
+ </div>
+}

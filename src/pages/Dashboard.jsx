@@ -1,0 +1,48 @@
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, Plus, Wallet, CreditCard, TrendingUp, ArrowRight, ReceiptText } from 'lucide-react'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Bar, BarChart, Cell } from 'recharts'
+import { useFinance, useFinanceSummary } from '../context/FinanceContext'
+import { money, todayISO, monthKey, getEmiStats, formatDate } from '../utils/finance'
+import StatCard from '../components/StatCard'
+import { useState } from 'react'
+import TransactionForm from '../components/TransactionForm'
+
+export default function Dashboard(){
+  const {transactions,emis,addTransaction}=useFinance()
+  const summary=useFinanceSummary()
+  const [showAdd,setShowAdd]=useState(false)
+  const key=monthKey(todayISO())
+  const monthly=transactions.filter(t=>monthKey(t.date)===key)
+  const chartData=useMemo(()=>Array.from({length:6},(_,i)=>{
+    const d=new Date();d.setMonth(d.getMonth()-(5-i))
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
+    const list=transactions.filter(t=>monthKey(t.date)===k)
+    return {month:d.toLocaleDateString('en-IN',{month:'short'}),Income:list.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0),Expense:list.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0)}
+  }),[transactions])
+  const recent=[...transactions].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5)
+  const activeEmis=emis.filter(e=>getEmiStats(e).balanceTenure>0)
+  const expenses=monthly.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0)
+  const income=monthly.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0)
+  const categoryData=Object.entries(monthly.filter(t=>t.type==='expense').reduce((acc,t)=>{acc[t.category]=(acc[t.category]||0)+Number(t.amount);return acc},{})).map(([name,value])=>({name,value}))
+  const colors=['#32c997','#6d8df5','#e9a65b','#c084fc','#f07891','#58b9d4']
+  return <div className="space-y-6">
+    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm text-slate-400">Here is your financial snapshot</p><h2 className="mt-1 font-[Manrope] text-2xl font-extrabold sm:text-3xl">Good to see you <span className="text-emerald-400">👋</span></h2><p className="mt-1 text-sm text-slate-500">{new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><button className="btn-primary w-fit" onClick={()=>setShowAdd(true)}><Plus size={17}/> Add transaction</button></div>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard title="This month balance" value={money(summary.balance)} hint="Opening balance + income − expenses" type="balance" icon={Wallet}/>
+      <StatCard title="Total income" value={money(summary.income)} hint="Income received this month" type="income" icon={ArrowDownLeft}/>
+      <StatCard title="Total expenses" value={money(summary.expenses)} hint="Expenses recorded this month" type="expense" icon={ArrowUpRight}/>
+      <StatCard title="Past month closing balance" value={money(summary.previousBalance)} hint="Previous month's calculated balance" type="neutral" icon={CreditCard}/>
+      <StatCard title="Monthly EMI commitment" value={money(summary.monthlyEmi)} hint={`${summary.activeEmis} active EMI accounts`} type="neutral" icon={CreditCard}/>
+    </div>
+    <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
+      <section className="panel p-5 sm:p-6"><div className="mb-5 flex items-center justify-between"><div><h3 className="font-[Manrope] font-bold">Cash flow</h3><p className="mt-1 text-xs text-slate-500">Income vs expenses · Last 6 months</p></div><span className="rounded-lg bg-[#0d1728] px-3 py-1.5 text-xs text-slate-400">6 months</span></div><div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:8,left:-18,bottom:0}}><defs><linearGradient id="incomeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#32c997" stopOpacity={.28}/><stop offset="100%" stopColor="#32c997" stopOpacity={0}/></linearGradient><linearGradient id="expenseFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f07891" stopOpacity={.2}/><stop offset="100%" stopColor="#f07891" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#26354b" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="month" tick={{fill:'#8190a6',fontSize:12}} axisLine={false} tickLine={false}/><YAxis tick={{fill:'#8190a6',fontSize:11}} axisLine={false} tickLine={false} tickFormatter={v=>v>=1000?`₹${v/1000}k`:v}/><Tooltip contentStyle={{background:'#142137',border:'1px solid #34445d',borderRadius:12,color:'#fff'}} formatter={v=>money(v)}/><Area type="monotone" dataKey="Income" stroke="#32c997" strokeWidth={2.5} fill="url(#incomeFill)"/><Area type="monotone" dataKey="Expense" stroke="#f07891" strokeWidth={2.5} fill="url(#expenseFill)"/></AreaChart></ResponsiveContainer></div><div className="mt-3 flex gap-5 text-xs"><span className="flex items-center gap-2 text-slate-400"><i className="h-2 w-2 rounded-full bg-emerald-400"/>Income</span><span className="flex items-center gap-2 text-slate-400"><i className="h-2 w-2 rounded-full bg-rose-400"/>Expenses</span></div></section>
+      <section className="panel p-5 sm:p-6"><div className="mb-4"><h3 className="font-[Manrope] font-bold">Expense breakdown</h3><p className="mt-1 text-xs text-slate-500">Category-wise · This month</p></div>{categoryData.length?<><div className="h-[190px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={categoryData} layout="vertical" margin={{left:0,right:12}}><XAxis type="number" hide/><YAxis type="category" dataKey="name" width={88} tick={{fill:'#aab6c8',fontSize:11}} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:'#142137',border:'1px solid #34445d',borderRadius:12}} formatter={v=>money(v)}/><Bar dataKey="value" radius={[0,6,6,0]}>{categoryData.map((e,i)=><Cell key={e.name} fill={colors[i%colors.length]}/>)}</Bar></BarChart></ResponsiveContainer></div><p className="mt-2 text-xs text-slate-500">{categoryData.length} spending categories</p></>:<div className="flex h-[220px] items-center justify-center text-sm text-slate-500">No expenses recorded this month</div>}</section>
+    </div>
+    <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+      <section className="panel p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><h3 className="font-[Manrope] font-bold">Recent transactions</h3><p className="mt-1 text-xs text-slate-500">Your latest money activity</p></div><Link to="/transactions" className="flex items-center gap-1 text-xs font-bold text-emerald-300">View all <ArrowRight size={14}/></Link></div>{recent.length?<div>{recent.map(t=><div key={t.id} className="table-row flex items-center gap-3 py-3 last:border-0"><div className={`rounded-xl p-2.5 ${t.type==='income'?'bg-emerald-400/10 text-emerald-300':'bg-rose-400/10 text-rose-300'}`}>{t.type==='income'?<ArrowDownLeft size={18}/>:<ArrowUpRight size={18}/>}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-200">{t.title}</p><p className="mt-0.5 text-xs text-slate-500">{t.category} · {formatDate(t.date)}</p></div><p className={`text-sm font-bold ${t.type==='income'?'text-emerald-300':'text-slate-200'}`}>{t.type==='income'?'+':'−'}{money(t.amount)}</p></div>)}</div>:<p className="py-10 text-center text-sm text-slate-500">No transactions yet. Add your first transaction.</p>}</section>
+      <section className="panel p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><h3 className="font-[Manrope] font-bold">EMI overview</h3><p className="mt-1 text-xs text-slate-500">Your active commitments</p></div><Link to="/emi" className="text-xs font-bold text-emerald-300">Manage</Link></div>{activeEmis.length?activeEmis.slice(0,3).map(e=>{const s=getEmiStats(e);const pct=s.totalPayable?Math.min(100,s.paidAmount/s.totalPayable*100):0;return <div key={e.id} className="mb-5 last:mb-0"><div className="flex justify-between gap-2"><div><p className="text-sm font-semibold">{e.name}</p><p className="text-xs text-slate-500">{e.lender||'Lender not specified'}</p></div><p className="text-sm font-bold">{money(e.emiAmount)}<span className="text-xs font-normal text-slate-500">/mo</span></p></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-[#0b1525]"><div className="h-full rounded-full bg-emerald-400" style={{width:`${pct}%`}}/></div><div className="mt-1.5 flex justify-between text-[11px] text-slate-500"><span>{s.paidInstallments}/{e.tenure} installments paid</span><span>{s.balanceTenure} left</span></div></div>}):<div className="py-8 text-center"><CreditCard className="mx-auto mb-2 text-slate-600"/><p className="text-sm text-slate-500">No EMI added yet</p><Link to="/emi" className="mt-3 inline-block text-xs font-bold text-emerald-300">Add your first EMI</Link></div>}<div className="mt-5 rounded-xl bg-[#0d1728] p-3"><div className="flex items-center gap-2 text-xs text-slate-400"><CalendarClock size={15}/>Active monthly EMI total</div><p className="mt-1 text-xl font-extrabold text-white">{money(summary.monthlyEmi)}</p></div></section>
+    </div>
+    {showAdd&&<TransactionForm onClose={()=>setShowAdd(false)} onSave={addTransaction}/>}
+  </div>
+}
