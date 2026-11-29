@@ -331,6 +331,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
               >
                 <option value="Daily">Daily</option>
                 <option value="Weekly">Weekly</option>
+                <option value="15 Days">15 Days</option>
               </select>
             </label>
 
