@@ -21,37 +21,6 @@ import EmiForm from '../components/EmiForm'
 import EmiPaymentForm from '../components/EmiPaymentForm'
 import StatCard from '../components/StatCard'
 
-// Finance pending calculation
-const getFinanceTotals = item => {
-  const payableAmount = Number(item.payableAmount || 0)
-  const paidAmount = Number(item.paidAmount || 0)
-
-  const is15Days = item.frequency === '15 Days'
-
-  const totalDue = is15Days
-    ? Number(item.totalDue || 0)
-    : 1
-
-  const totalPayable = payableAmount * totalDue
-
-  const pendingAmount = Math.max(
-    0,
-    totalPayable - paidAmount
-  )
-
-  const progress = totalPayable > 0
-    ? Math.min(100, (paidAmount / totalPayable) * 100)
-    : 0
-
-  return {
-    totalDue,
-    totalPayable,
-    paidAmount,
-    pendingAmount,
-    progress,
-  }
-}
-
 export default function Emi() {
   const {
     emis,
@@ -87,11 +56,26 @@ export default function Emi() {
     0
   )
 
-  // 15 Days Finance: (Payable Amount × Total Due) - Paid Amount
-  // Daily / Weekly: Payable Amount - Paid Amount
+  // Finance total payable and pending calculation
+  const getFinanceTotalPayable = item => {
+    const payableAmount = Number(item.payableAmount || 0)
+
+    if (item.frequency === '15 Days') {
+      return payableAmount * Number(item.totalDue || 0)
+    }
+
+    return payableAmount
+  }
+
+  const getFinancePending = item => {
+    return Math.max(
+      0,
+      getFinanceTotalPayable(item) - Number(item.paidAmount || 0)
+    )
+  }
+
   const financePending = finances.reduce(
-    (total, item) =>
-      total + getFinanceTotals(item).pendingAmount,
+    (total, item) => total + getFinancePending(item),
     0
   )
 
@@ -134,7 +118,6 @@ export default function Emi() {
       >
         <Pencil size={16} />
       </button>
-
       <button
         onClick={() => remove(item.id)}
         className="rounded-lg p-2 text-slate-400 hover:bg-rose-500/10 hover:text-rose-300"
@@ -159,7 +142,6 @@ export default function Emi() {
             <div className="rounded-xl bg-violet-400/10 p-3 text-violet-300">
               <WalletCards size={22} />
             </div>
-
             <div>
               <h4 className="font-[Manrope] font-bold">{item.name}</h4>
               <p className="text-xs text-slate-500">
@@ -170,7 +152,6 @@ export default function Emi() {
               </span>
             </div>
           </div>
-
           {actions(item)}
         </div>
 
@@ -181,7 +162,6 @@ export default function Emi() {
               {money(item.emiAmount)}
             </p>
           </div>
-
           <div className="rounded-xl bg-[#0d1728] p-3">
             <p className="text-xs text-slate-500">Pending Amount</p>
             <p className="mt-1 text-xl font-extrabold text-rose-300">
@@ -197,14 +177,12 @@ export default function Emi() {
               {percent.toFixed(0)}%
             </span>
           </div>
-
           <div className="h-2.5 overflow-hidden rounded-full bg-[#0b1525]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300"
               style={{ width: `${percent}%` }}
             />
           </div>
-
           <div className="mt-2 flex justify-between text-xs text-slate-500">
             <span>Paid {money(stats.paidAmount)}</span>
             <span>Scheduled {money(stats.totalPayable)}</span>
@@ -218,35 +196,30 @@ export default function Emi() {
               {money(item.loanAmount)}
             </p>
           </div>
-
           <div>
             <p className="text-slate-500">Start Date</p>
             <p className="mt-1 font-semibold text-slate-200">
               {formatDate(item.startDate)}
             </p>
           </div>
-
           <div>
             <p className="text-slate-500">Tenure</p>
             <p className="mt-1 font-semibold text-slate-200">
               {item.tenure} months
             </p>
           </div>
-
           <div>
             <p className="text-slate-500">Balance Tenure</p>
             <p className="mt-1 font-semibold text-slate-200">
               {stats.balanceTenure} months
             </p>
           </div>
-
           <div>
             <p className="text-slate-500">Installments Paid</p>
             <p className="mt-1 font-semibold text-slate-200">
               {stats.paidInstallments}/{item.tenure}
             </p>
           </div>
-
           <div>
             <p className="text-slate-500">Next Payment</p>
             <p className="mt-1 font-semibold text-emerald-300">
@@ -268,8 +241,13 @@ export default function Emi() {
   }
 
   const FinanceCard = ({ item }) => {
-    const stats = getFinanceTotals(item)
-    const is15Days = item.frequency === '15 Days'
+    const totalPayable = getFinanceTotalPayable(item)
+    const paidAmount = Number(item.paidAmount || 0)
+    const pending = getFinancePending(item)
+
+    const percent = totalPayable
+      ? Math.min(100, (paidAmount / totalPayable) * 100)
+      : 0
 
     return (
       <div className="panel p-5">
@@ -283,7 +261,6 @@ export default function Emi() {
               FINANCE
             </span>
           </div>
-
           {actions(item)}
         </div>
 
@@ -304,49 +281,43 @@ export default function Emi() {
           </div>
 
           <div className="rounded-xl bg-[#0d1728] p-3">
-            <p className="text-xs text-slate-500">
-              {is15Days ? 'Total Paid Amount' : 'Paid Amount'}
-            </p>
+            <p className="text-xs text-slate-500">Paid Amount</p>
             <p className="mt-1 font-bold text-emerald-300">
-              {money(item.paidAmount)}
+              {money(paidAmount)}
             </p>
           </div>
 
-          {is15Days && (
-            <div className="rounded-xl bg-[#0d1728] p-3">
-              <p className="text-xs text-slate-500">Total Due</p>
-              <p className="mt-1 font-bold">
-                {stats.totalDue} dues
-              </p>
-            </div>
+          {item.frequency === '15 Days' && (
+            <>
+              <div className="rounded-xl bg-[#0d1728] p-3">
+                <p className="text-xs text-slate-500">Total Due</p>
+                <p className="mt-1 font-bold">
+                  {Number(item.totalDue || 0)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#0d1728] p-3">
+                <p className="text-xs text-slate-500">Total Payable</p>
+                <p className="mt-1 font-bold">
+                  {money(totalPayable)}
+                </p>
+              </div>
+            </>
           )}
-
-          <div className="rounded-xl bg-[#0d1728] p-3">
-            <p className="text-xs text-slate-500">Balance Amount</p>
-            <p className="mt-1 font-bold text-rose-300">
-              {money(stats.pendingAmount)}
-            </p>
-          </div>
         </div>
 
         <div className="mt-4">
           <div className="mb-2 flex justify-between text-xs">
             <span className="text-slate-400">Payment progress</span>
             <span className="text-emerald-300">
-              {stats.progress.toFixed(0)}%
+              {percent.toFixed(0)}%
             </span>
           </div>
-
           <div className="h-2 overflow-hidden rounded-full bg-[#0b1525]">
             <div
               className="h-full rounded-full bg-emerald-400"
-              style={{ width: `${stats.progress}%` }}
+              style={{ width: `${percent}%` }}
             />
-          </div>
-
-          <div className="mt-2 flex justify-between text-xs text-slate-500">
-            <span>Paid {money(stats.paidAmount)}</span>
-            <span>Total {money(stats.totalPayable)}</span>
           </div>
         </div>
 
@@ -354,16 +325,20 @@ export default function Emi() {
           <span className="text-slate-500">
             Start: {formatDate(item.startDate)}
           </span>
-
           <span className="font-bold text-rose-300">
-            Pending: {money(stats.pendingAmount)}
+            Balance: {money(pending)}
           </span>
         </div>
 
+        {item.frequency === '15 Days' && item.nextDate && (
+          <div className="mt-3 text-xs text-slate-400">
+            Next Due Date: {formatDate(item.nextDate)}
+          </div>
+        )}
+
         <button
           onClick={() => setPay(item)}
-          disabled={stats.pendingAmount <= 0}
-          className="btn-primary mt-4 w-full justify-center disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn-primary mt-4 w-full justify-center"
         >
           <Plus size={16} />
           Record Payment
@@ -381,7 +356,6 @@ export default function Emi() {
             OTHER
           </span>
         </div>
-
         {actions(item)}
       </div>
 
@@ -396,7 +370,6 @@ export default function Emi() {
         <span className="text-slate-500">
           Start: {formatDate(item.startDate)}
         </span>
-
         {item.note && (
           <span className="max-w-[55%] truncate text-slate-400">
             {item.note}
@@ -417,7 +390,6 @@ export default function Emi() {
             EMI Management
           </h2>
         </div>
-
         <button className="btn-primary w-fit" onClick={() => openEdit({})}>
           <Plus size={17} /> Add EMI
         </button>
@@ -430,7 +402,6 @@ export default function Emi() {
           hint="Ongoing loan accounts"
           icon={CreditCard}
         />
-
         <StatCard
           title="Monthly Loan EMI"
           value={money(monthlyCommitment)}
@@ -438,7 +409,6 @@ export default function Emi() {
           type="balance"
           icon={CalendarDays}
         />
-
         <StatCard
           title="Total Amount Paid"
           value={money(totalPaid)}
@@ -446,11 +416,10 @@ export default function Emi() {
           type="income"
           icon={CheckCircle2}
         />
-
         <StatCard
           title="Total Pending"
           value={money(totalPending)}
-          hint="Remaining amounts"
+          hint="Loans + Finance + Other"
           type="expense"
           icon={CircleDollarSign}
         />
@@ -458,7 +427,6 @@ export default function Emi() {
 
       <section>
         {sectionTitle('Loan', loans.length)}
-
         {loans.length ? (
           <div className="grid gap-4 xl:grid-cols-2">
             {loans.map(item => (
@@ -474,7 +442,6 @@ export default function Emi() {
 
       <section>
         {sectionTitle('Finance', finances.length)}
-
         {finances.length ? (
           <div className="grid gap-4 xl:grid-cols-2">
             {finances.map(item => (
@@ -490,7 +457,6 @@ export default function Emi() {
 
       <section>
         {sectionTitle('Other', others.length)}
-
         {others.length ? (
           <div className="grid gap-4 xl:grid-cols-2">
             {others.map(item => (
