@@ -51,7 +51,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
 
   const isEditing = Boolean(initial?.id)
 
-  // Loan: Automatically calculate Total Paid Amount
+  // Loan: Monthly EMI × Paid Installments
   const calculatedPaidAmount =
     Math.round(
       parseAmount(form.emiAmount) *
@@ -59,19 +59,39 @@ export default function EmiForm({ onClose, onSave, initial }) {
       100
     ) / 100
 
-  // Finance: Start Date + 15 days
-  const financeNextDueDate = (() => {
-    if (!form.startDate) return ''
+  // Finance: Calculate completed 15-day dues.
+  // Next Due Date is NOT included as a due.
+  const financeDueCount = (() => {
+    if (
+      !form.startDate ||
+      !form.nextDate ||
+      form.nextDate <= form.startDate
+    ) {
+      return 0
+    }
 
-    const date = new Date(`${form.startDate}T00:00:00`)
-    date.setDate(date.getDate() + 15)
+    const [startYear, startMonth, startDay] =
+      form.startDate.split('-').map(Number)
 
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
+    const [nextYear, nextMonth, nextDay] =
+      form.nextDate.split('-').map(Number)
 
-    return `${year}-${month}-${day}`
+    const start = Date.UTC(startYear, startMonth - 1, startDay)
+    const next = Date.UTC(nextYear, nextMonth - 1, nextDay)
+
+    const differenceInDays = Math.round(
+      (next - start) / (1000 * 60 * 60 * 24)
+    )
+
+    return Math.ceil(differenceInDays / 15)
   })()
+
+  const financeCalculatedPaidAmount =
+    Math.round(
+      parseAmount(form.payableAmount) *
+      financeDueCount *
+      100
+    ) / 100
 
   const submit = event => {
     event.preventDefault()
@@ -122,7 +142,11 @@ export default function EmiForm({ onClose, onSave, initial }) {
       const totalAmount = parseAmount(form.totalAmount)
       const creditedAmount = parseAmount(form.creditedAmount)
       const payableAmount = parseAmount(form.payableAmount)
-      const paidAmount = parseAmount(form.paidAmount)
+
+      const paidAmount =
+        form.frequency === '15 Days'
+          ? financeCalculatedPaidAmount
+          : parseAmount(form.paidAmount)
 
       if (
         totalAmount <= 0 ||
@@ -138,6 +162,13 @@ export default function EmiForm({ onClose, onSave, initial }) {
         return
       }
 
+      if (form.frequency === '15 Days') {
+        if (!form.nextDate || form.nextDate <= form.startDate) {
+          toast.error('Next Due Date must be after Start Date')
+          return
+        }
+      }
+
       onSave({
         ...form,
         type: 'finance',
@@ -150,7 +181,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
         startDate: form.startDate,
         nextDate:
           form.frequency === '15 Days'
-            ? financeNextDueDate
+            ? form.nextDate
             : '',
       })
     }
@@ -330,14 +361,12 @@ export default function EmiForm({ onClose, onSave, initial }) {
             <div className="sm:col-span-2">
               <label className="block space-y-1.5 text-sm text-slate-300">
                 Total Paid Amount (₹)
-
                 <input
                   className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
                   value={formatAmount(calculatedPaidAmount)}
                   readOnly
                   tabIndex={-1}
                 />
-
                 <p className="text-xs text-slate-500">
                   Automatically calculated: Monthly EMI × Paid Installments
                 </p>
@@ -391,11 +420,27 @@ export default function EmiForm({ onClose, onSave, initial }) {
               value => set('payableAmount', value)
             )}
 
-            {amountField(
-              'Paid Amount (₹)',
-              form.paidAmount,
-              value => set('paidAmount', value),
-              false
+            {form.frequency === '15 Days' ? (
+              <label className="block space-y-1.5 text-sm text-slate-300">
+                Total Paid Amount (₹)
+                <input
+                  className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
+                  value={formatAmount(financeCalculatedPaidAmount)}
+                  readOnly
+                  tabIndex={-1}
+                />
+                <p className="text-xs text-slate-500">
+                  Payable Amount × completed 15-day dues.
+                  Next Due Date is not included.
+                </p>
+              </label>
+            ) : (
+              amountField(
+                'Paid Amount (₹)',
+                form.paidAmount,
+                value => set('paidAmount', value),
+                false
+              )
             )}
 
             <label className="block space-y-1.5 text-sm text-slate-300">
@@ -409,20 +454,20 @@ export default function EmiForm({ onClose, onSave, initial }) {
               />
             </label>
 
-            {/* Show only for 15 Days */}
             {form.frequency === '15 Days' && (
               <label className="block space-y-1.5 text-sm text-slate-300">
                 Next Due Date
-
                 <input
-                  className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-semibold text-emerald-300"
+                  className="field"
                   type="date"
-                  value={financeNextDueDate}
-                  readOnly
+                  value={form.nextDate}
+                  min={form.startDate}
+                  onChange={event => set('nextDate', event.target.value)}
+                  required
                 />
-
                 <p className="text-xs text-slate-500">
-                  Automatically calculated as Start Date + 15 days.
+                  Select the upcoming due date. This date is excluded
+                  from the Total Paid Amount calculation.
                 </p>
               </label>
             )}
