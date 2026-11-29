@@ -50,10 +50,18 @@ export default function EmiForm({ onClose, onSave, initial }) {
 
   const isEditing = Boolean(initial?.id)
 
+  // Automatically calculate Loan Total Paid Amount
+  const calculatedPaidAmount =
+    Math.round(
+      parseAmount(form.emiAmount) *
+      Number(form.paidInstallments || 0) * 100
+    ) / 100
+
   const submit = event => {
     event.preventDefault()
 
     const name = toTitleCase(form.name.trim())
+
     if (!name) {
       toast.error('Enter a name')
       return
@@ -64,7 +72,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
       const emiAmount = parseAmount(form.emiAmount)
       const tenure = Number(form.tenure)
       const paidInstallments = Number(form.paidInstallments)
-      const paidAmount = parseAmount(form.paidAmount)
+      const paidAmount = calculatedPaidAmount
 
       if (
         loanAmount <= 0 ||
@@ -139,10 +147,19 @@ export default function EmiForm({ onClose, onSave, initial }) {
 
   const headerActions = (
     <>
-      <button type="button" className="btn-secondary px-3 py-2 text-xs" onClick={onClose}>
+      <button
+        type="button"
+        className="btn-secondary px-3 py-2 text-xs"
+        onClick={onClose}
+      >
         Cancel
       </button>
-      <button type="submit" form="emi-entry-form" className="btn-primary px-3 py-2 text-xs">
+
+      <button
+        type="submit"
+        form="emi-entry-form"
+        className="btn-primary px-3 py-2 text-xs"
+      >
         {isEditing ? 'Save Changes' : 'Add EMI'}
       </button>
     </>
@@ -162,6 +179,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
       >
         <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
           EMI Category
+
           <select
             className="field"
             value={type}
@@ -172,6 +190,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
             <option value="finance">Finance</option>
             <option value="other">Other</option>
           </select>
+
           {isEditing && (
             <p className="text-xs text-slate-500">
               Category cannot be changed after creating this record.
@@ -179,6 +198,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
           )}
         </label>
 
+        {/* LOAN */}
         {type === 'loan' && (
           <>
             <label className="block space-y-1.5 text-sm text-slate-300">
@@ -202,8 +222,17 @@ export default function EmiForm({ onClose, onSave, initial }) {
               />
             </label>
 
-            {amountField('Original Loan Amount (₹)', form.loanAmount, value => set('loanAmount', value))}
-            {amountField('Monthly EMI (₹)', form.emiAmount, value => set('emiAmount', value))}
+            {amountField(
+              'Original Loan Amount (₹)',
+              form.loanAmount,
+              value => set('loanAmount', value)
+            )}
+
+            {amountField(
+              'Monthly EMI (₹)',
+              form.emiAmount,
+              value => set('emiAmount', value)
+            )}
 
             <label className="block space-y-1.5 text-sm text-slate-300">
               EMI Start Date
@@ -253,16 +282,33 @@ export default function EmiForm({ onClose, onSave, initial }) {
                 min="0"
                 max={form.tenure}
                 value={form.paidInstallments}
-                onChange={event => set('paidInstallments', event.target.value)}
+                onChange={event =>
+                  set('paidInstallments', event.target.value)
+                }
               />
             </label>
 
+            {/* AUTOMATIC TOTAL PAID AMOUNT */}
             <div className="sm:col-span-2">
-              {amountField('Total Paid Amount (₹)', form.paidAmount, value => set('paidAmount', value), false)}
+              <label className="block space-y-1.5 text-sm text-slate-300">
+                Total Paid Amount (₹)
+
+                <input
+                  className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
+                  value={formatAmount(calculatedPaidAmount)}
+                  readOnly
+                  tabIndex={-1}
+                />
+
+                <p className="text-xs text-slate-500">
+                  Automatically calculated: Monthly EMI × Paid Installments
+                </p>
+              </label>
             </div>
           </>
         )}
 
+        {/* FINANCE */}
         {type === 'finance' && (
           <>
             <label className="block space-y-1.5 text-sm text-slate-300">
@@ -288,10 +334,30 @@ export default function EmiForm({ onClose, onSave, initial }) {
               </select>
             </label>
 
-            {amountField('Total Amount (₹)', form.totalAmount, value => set('totalAmount', value))}
-            {amountField('Credited Amount (₹)', form.creditedAmount, value => set('creditedAmount', value))}
-            {amountField('Payable Amount (₹)', form.payableAmount, value => set('payableAmount', value))}
-            {amountField('Paid Amount (₹)', form.paidAmount, value => set('paidAmount', value), false)}
+            {amountField(
+              'Total Amount (₹)',
+              form.totalAmount,
+              value => set('totalAmount', value)
+            )}
+
+            {amountField(
+              'Credited Amount (₹)',
+              form.creditedAmount,
+              value => set('creditedAmount', value)
+            )}
+
+            {amountField(
+              'Payable Amount (₹)',
+              form.payableAmount,
+              value => set('payableAmount', value)
+            )}
+
+            {amountField(
+              'Paid Amount (₹)',
+              form.paidAmount,
+              value => set('paidAmount', value),
+              false
+            )}
 
             <label className="block space-y-1.5 text-sm text-slate-300">
               Start Date
@@ -306,6 +372,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
           </>
         )}
 
+        {/* OTHER */}
         {type === 'other' && (
           <>
             <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
@@ -320,7 +387,11 @@ export default function EmiForm({ onClose, onSave, initial }) {
             </label>
 
             <div className="sm:col-span-2">
-              {amountField('Total Amount (₹)', form.totalAmount, value => set('totalAmount', value))}
+              {amountField(
+                'Total Amount (₹)',
+                form.totalAmount,
+                value => set('totalAmount', value)
+              )}
             </div>
 
             <label className="block space-y-1.5 text-sm text-slate-300">
