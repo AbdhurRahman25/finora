@@ -42,6 +42,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
     totalAmount: initial?.totalAmount ?? '',
     creditedAmount: initial?.creditedAmount ?? '',
     payableAmount: initial?.payableAmount ?? '',
+    totalDue: initial?.totalDue ?? '',
     note: initial?.note || '',
   }))
 
@@ -59,8 +60,8 @@ export default function EmiForm({ onClose, onSave, initial }) {
       100
     ) / 100
 
-  // Finance: Calculate completed 15-day dues.
-  // Next Due Date is NOT included as a due.
+  // Finance: Completed 15-day dues.
+  // Next Due Date itself is excluded.
   const financeDueCount = (() => {
     if (
       !form.startDate ||
@@ -86,11 +87,23 @@ export default function EmiForm({ onClose, onSave, initial }) {
     return Math.ceil(differenceInDays / 15)
   })()
 
+  // Finance 15 Days: Total Paid Amount
   const financeCalculatedPaidAmount =
     Math.round(
       parseAmount(form.payableAmount) *
       financeDueCount *
       100
+    ) / 100
+
+  // Finance 15 Days: Balance Amount
+  // (Payable Amount × Total Due) - Total Paid Amount
+  const financeBalanceAmount =
+    Math.round(
+      (
+        parseAmount(form.payableAmount) *
+        Number(form.totalDue || 0) -
+        financeCalculatedPaidAmount
+      ) * 100
     ) / 100
 
   const submit = event => {
@@ -148,6 +161,16 @@ export default function EmiForm({ onClose, onSave, initial }) {
           ? financeCalculatedPaidAmount
           : parseAmount(form.paidAmount)
 
+      const totalDue =
+        form.frequency === '15 Days'
+          ? Number(form.totalDue)
+          : Number(form.totalDue || 0)
+
+      const balanceAmount =
+        form.frequency === '15 Days'
+          ? financeBalanceAmount
+          : undefined
+
       if (
         totalAmount <= 0 ||
         creditedAmount <= 0 ||
@@ -167,6 +190,14 @@ export default function EmiForm({ onClose, onSave, initial }) {
           toast.error('Next Due Date must be after Start Date')
           return
         }
+
+        if (
+          !Number.isInteger(totalDue) ||
+          totalDue <= 0
+        ) {
+          toast.error('Enter a valid Total Due')
+          return
+        }
       }
 
       onSave({
@@ -178,6 +209,10 @@ export default function EmiForm({ onClose, onSave, initial }) {
         creditedAmount,
         payableAmount,
         paidAmount,
+        totalDue,
+        ...(form.frequency === '15 Days'
+          ? { balanceAmount }
+          : {}),
         startDate: form.startDate,
         nextDate:
           form.frequency === '15 Days'
@@ -421,19 +456,48 @@ export default function EmiForm({ onClose, onSave, initial }) {
             )}
 
             {form.frequency === '15 Days' ? (
-              <label className="block space-y-1.5 text-sm text-slate-300">
-                Total Paid Amount (₹)
-                <input
-                  className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
-                  value={formatAmount(financeCalculatedPaidAmount)}
-                  readOnly
-                  tabIndex={-1}
-                />
-                <p className="text-xs text-slate-500">
-                  Payable Amount × completed 15-day dues.
-                  Next Due Date is not included.
-                </p>
-              </label>
+              <>
+                <label className="block space-y-1.5 text-sm text-slate-300">
+                  Total Due
+                  <input
+                    className="field"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={form.totalDue}
+                    onChange={event => set('totalDue', event.target.value)}
+                    placeholder="Enter total number of dues"
+                    required
+                  />
+                </label>
+
+                <label className="block space-y-1.5 text-sm text-slate-300">
+                  Total Paid Amount (₹)
+                  <input
+                    className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
+                    value={formatAmount(financeCalculatedPaidAmount)}
+                    readOnly
+                    tabIndex={-1}
+                  />
+                  <p className="text-xs text-slate-500">
+                    Payable Amount × completed 15-day dues.
+                    Next Due Date is not included.
+                  </p>
+                </label>
+
+                <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
+                  Balance Amount (₹)
+                  <input
+                    className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
+                    value={formatAmount(financeBalanceAmount)}
+                    readOnly
+                    tabIndex={-1}
+                  />
+                  <p className="text-xs text-slate-500">
+                    (Payable Amount × Total Due) − Total Paid Amount
+                  </p>
+                </label>
+              </>
             ) : (
               amountField(
                 'Paid Amount (₹)',
