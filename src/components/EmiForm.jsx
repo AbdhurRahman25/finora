@@ -45,17 +45,33 @@ export default function EmiForm({ onClose, onSave, initial }) {
     note: initial?.note || '',
   }))
 
-  const set = (key, value) =>
+  const set = (key, value) => {
     setForm(current => ({ ...current, [key]: value }))
+  }
 
   const isEditing = Boolean(initial?.id)
 
-  // Automatically calculate Loan Total Paid Amount
+  // Loan: Automatically calculate Total Paid Amount
   const calculatedPaidAmount =
     Math.round(
       parseAmount(form.emiAmount) *
-      Number(form.paidInstallments || 0) * 100
+      Number(form.paidInstallments || 0) *
+      100
     ) / 100
+
+  // Finance: Start Date + 15 days
+  const financeNextDueDate = (() => {
+    if (!form.startDate) return ''
+
+    const date = new Date(`${form.startDate}T00:00:00`)
+    date.setDate(date.getDate() + 15)
+
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+
+    return `${year}-${month}-${day}`
+  })()
 
   const submit = event => {
     event.preventDefault()
@@ -67,6 +83,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
       return
     }
 
+    // LOAN
     if (type === 'loan') {
       const loanAmount = parseAmount(form.loanAmount)
       const emiAmount = parseAmount(form.emiAmount)
@@ -78,6 +95,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
         loanAmount <= 0 ||
         emiAmount <= 0 ||
         tenure <= 0 ||
+        !Number.isInteger(paidInstallments) ||
         paidInstallments < 0 ||
         paidInstallments > tenure
       ) {
@@ -99,14 +117,24 @@ export default function EmiForm({ onClose, onSave, initial }) {
       })
     }
 
+    // FINANCE
     if (type === 'finance') {
       const totalAmount = parseAmount(form.totalAmount)
       const creditedAmount = parseAmount(form.creditedAmount)
       const payableAmount = parseAmount(form.payableAmount)
       const paidAmount = parseAmount(form.paidAmount)
 
-      if (totalAmount <= 0 || creditedAmount <= 0 || payableAmount <= 0) {
+      if (
+        totalAmount <= 0 ||
+        creditedAmount <= 0 ||
+        payableAmount <= 0
+      ) {
         toast.error('Enter valid Finance amounts')
+        return
+      }
+
+      if (!form.startDate) {
+        toast.error('Select Finance Start Date')
         return
       }
 
@@ -120,14 +148,24 @@ export default function EmiForm({ onClose, onSave, initial }) {
         payableAmount,
         paidAmount,
         startDate: form.startDate,
+        nextDate:
+          form.frequency === '15 Days'
+            ? financeNextDueDate
+            : '',
       })
     }
 
+    // OTHER
     if (type === 'other') {
       const totalAmount = parseAmount(form.totalAmount)
 
       if (totalAmount <= 0) {
         toast.error('Enter a valid total amount')
+        return
+      }
+
+      if (!form.startDate) {
+        toast.error('Select Start Date')
         return
       }
 
@@ -177,6 +215,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
         onSubmit={submit}
         className="grid gap-4 sm:grid-cols-2"
       >
+        {/* EMI CATEGORY */}
         <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
           EMI Category
 
@@ -288,7 +327,6 @@ export default function EmiForm({ onClose, onSave, initial }) {
               />
             </label>
 
-            {/* AUTOMATIC TOTAL PAID AMOUNT */}
             <div className="sm:col-span-2">
               <label className="block space-y-1.5 text-sm text-slate-300">
                 Total Paid Amount (₹)
@@ -370,6 +408,24 @@ export default function EmiForm({ onClose, onSave, initial }) {
                 required
               />
             </label>
+
+            {/* Show only for 15 Days */}
+            {form.frequency === '15 Days' && (
+              <label className="block space-y-1.5 text-sm text-slate-300">
+                Next Due Date
+
+                <input
+                  className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-semibold text-emerald-300"
+                  type="date"
+                  value={financeNextDueDate}
+                  readOnly
+                />
+
+                <p className="text-xs text-slate-500">
+                  Automatically calculated as Start Date + 15 days.
+                </p>
+              </label>
+            )}
           </>
         )}
 
