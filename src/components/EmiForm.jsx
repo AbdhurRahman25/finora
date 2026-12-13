@@ -25,6 +25,60 @@ const amountField = (label, value, onChange, required = true) => (
   </label>
 )
 
+const summaryCard = (label, value, type, description) => {
+  const styles = {
+    paid: {
+      wrapper:
+        'border-emerald-400/20 from-emerald-400/[.13] to-teal-400/[.04] hover:border-emerald-400/40 hover:shadow-emerald-500/10',
+      label: 'text-emerald-300',
+      amount: 'text-emerald-300',
+      icon: '✓',
+      iconBg: 'bg-emerald-400/15 text-emerald-300',
+    },
+    balance: {
+      wrapper:
+        'border-rose-400/20 from-rose-400/[.13] to-orange-400/[.04] hover:border-rose-400/40 hover:shadow-rose-500/10',
+      label: 'text-rose-300',
+      amount: 'text-rose-300',
+      icon: '₹',
+      iconBg: 'bg-rose-400/15 text-rose-300',
+    },
+  }
+
+  const style = styles[type]
+
+  return (
+    <div
+      className={`
+        group rounded-2xl border bg-gradient-to-br p-4
+        shadow-lg transition-all duration-300
+        hover:-translate-y-1 hover:shadow-xl
+        ${style.wrapper}
+      `}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-xs font-semibold sm:text-sm ${style.label}`}>
+          {label}
+        </p>
+
+        <span
+          className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold ${style.iconBg}`}
+        >
+          {style.icon}
+        </span>
+      </div>
+
+      <p className={`mt-3 break-words text-xl font-extrabold sm:text-2xl ${style.amount}`}>
+        ₹{formatAmount(value)}
+      </p>
+
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+        {description}
+      </p>
+    </div>
+  )
+}
+
 export default function EmiForm({ onClose, onSave, initial }) {
   const [type, setType] = useState(initial?.type || 'loan')
 
@@ -52,7 +106,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
 
   const isEditing = Boolean(initial?.id)
 
-  // Loan: Monthly EMI × Paid Installments
+  // LOAN CALCULATIONS
   const calculatedPaidAmount =
     Math.round(
       parseAmount(form.emiAmount) *
@@ -60,8 +114,18 @@ export default function EmiForm({ onClose, onSave, initial }) {
       100
     ) / 100
 
-  // Finance: Completed 15-day dues.
-  // Next Due Date itself is excluded.
+  const loanBalanceAmount = Math.max(
+    0,
+    Math.round(
+      (
+        parseAmount(form.emiAmount) *
+        Number(form.tenure || 0) -
+        calculatedPaidAmount
+      ) * 100
+    ) / 100
+  )
+
+  // FINANCE: COMPLETED 15-DAY DUES
   const financeDueCount = (() => {
     if (
       !form.startDate ||
@@ -87,7 +151,6 @@ export default function EmiForm({ onClose, onSave, initial }) {
     return Math.ceil(differenceInDays / 15)
   })()
 
-  // Finance 15 Days: Total Paid Amount
   const financeCalculatedPaidAmount =
     Math.round(
       parseAmount(form.payableAmount) *
@@ -95,9 +158,8 @@ export default function EmiForm({ onClose, onSave, initial }) {
       100
     ) / 100
 
-  // Finance 15 Days: Balance Amount
-  // (Payable Amount × Total Due) - Total Paid Amount
-  const financeBalanceAmount =
+  const financeBalanceAmount = Math.max(
+    0,
     Math.round(
       (
         parseAmount(form.payableAmount) *
@@ -105,6 +167,18 @@ export default function EmiForm({ onClose, onSave, initial }) {
         financeCalculatedPaidAmount
       ) * 100
     ) / 100
+  )
+
+  // DAILY / WEEKLY FINANCE
+  const regularFinanceBalanceAmount = Math.max(
+    0,
+    Math.round(
+      (
+        parseAmount(form.payableAmount) -
+        parseAmount(form.paidAmount)
+      ) * 100
+    ) / 100
+  )
 
   const submit = event => {
     event.preventDefault()
@@ -146,6 +220,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
         tenure,
         paidInstallments,
         paidAmount,
+        balanceAmount: loanBalanceAmount,
         nextDate: initial?.nextDate || form.nextDate,
       })
     }
@@ -169,7 +244,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
       const balanceAmount =
         form.frequency === '15 Days'
           ? financeBalanceAmount
-          : undefined
+          : regularFinanceBalanceAmount
 
       if (
         totalAmount <= 0 ||
@@ -210,9 +285,7 @@ export default function EmiForm({ onClose, onSave, initial }) {
         payableAmount,
         paidAmount,
         totalDue,
-        ...(form.frequency === '15 Days'
-          ? { balanceAmount }
-          : {}),
+        balanceAmount,
         startDate: form.startDate,
         nextDate:
           form.frequency === '15 Days'
@@ -393,19 +466,21 @@ export default function EmiForm({ onClose, onSave, initial }) {
               />
             </label>
 
-            <div className="sm:col-span-2">
-              <label className="block space-y-1.5 text-sm text-slate-300">
-                Total Paid Amount (₹)
-                <input
-                  className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
-                  value={formatAmount(calculatedPaidAmount)}
-                  readOnly
-                  tabIndex={-1}
-                />
-                <p className="text-xs text-slate-500">
-                  Automatically calculated: Monthly EMI × Paid Installments
-                </p>
-              </label>
+            {/* LOAN SUMMARY CARDS */}
+            <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
+              {summaryCard(
+                'Total Paid Amount',
+                calculatedPaidAmount,
+                'paid',
+                'Monthly EMI × Paid Installments'
+              )}
+
+              {summaryCard(
+                'Balance Amount',
+                loanBalanceAmount,
+                'balance',
+                'Remaining scheduled EMI amount'
+              )}
             </div>
           </>
         )}
@@ -471,40 +546,41 @@ export default function EmiForm({ onClose, onSave, initial }) {
                   />
                 </label>
 
-                <label className="block space-y-1.5 text-sm text-slate-300">
-                  Total Paid Amount (₹)
-                  <input
-                    className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
-                    value={formatAmount(financeCalculatedPaidAmount)}
-                    readOnly
-                    tabIndex={-1}
-                  />
-                  <p className="text-xs text-slate-500">
-                    Payable Amount × completed 15-day dues.
-                    Next Due Date is not included.
-                  </p>
-                </label>
+                {/* 15 DAYS SUMMARY CARDS */}
+                <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
+                  {summaryCard(
+                    'Total Paid Amount',
+                    financeCalculatedPaidAmount,
+                    'paid',
+                    'Payable Amount × completed 15-day dues'
+                  )}
 
-                <label className="block space-y-1.5 text-sm text-slate-300 sm:col-span-2">
-                  Balance Amount (₹)
-                  <input
-                    className="field cursor-not-allowed border-emerald-400/30 bg-emerald-400/[.06] font-bold text-emerald-300"
-                    value={formatAmount(financeBalanceAmount)}
-                    readOnly
-                    tabIndex={-1}
-                  />
-                  <p className="text-xs text-slate-500">
-                    (Payable Amount × Total Due) − Total Paid Amount
-                  </p>
-                </label>
+                  {summaryCard(
+                    'Balance Amount',
+                    financeBalanceAmount,
+                    'balance',
+                    '(Payable Amount × Total Due) − Total Paid'
+                  )}
+                </div>
               </>
             ) : (
-              amountField(
-                'Paid Amount (₹)',
-                form.paidAmount,
-                value => set('paidAmount', value),
-                false
-              )
+              <>
+                {amountField(
+                  'Total Paid Amount (₹)',
+                  form.paidAmount,
+                  value => set('paidAmount', value),
+                  false
+                )}
+
+                <div className="flex flex-col justify-end">
+                  {summaryCard(
+                    'Balance Amount',
+                    regularFinanceBalanceAmount,
+                    'balance',
+                    'Payable Amount − Total Paid Amount'
+                  )}
+                </div>
+              </>
             )}
 
             <label className="block space-y-1.5 text-sm text-slate-300">
