@@ -1,15 +1,19 @@
 
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
 import {
   Plus,
   CreditCard,
   CalendarDays,
   Wallet,
   CheckCircle2,
+  History,
 } from 'lucide-react'
 
 import { useFinance } from '../context/FinanceContext'
 import { getProfile } from '../components/ProfileSetup'
+
 import {
   getEmiStats,
   money,
@@ -20,6 +24,8 @@ import EmiForm from '../components/EmiForm'
 import EmiPaymentForm from '../components/EmiPaymentForm'
 
 export default function Dashboard() {
+  const navigate = useNavigate()
+
   const {
     emis,
     addEmi,
@@ -46,26 +52,53 @@ export default function Dashboard() {
       if (item.frequency === '15 Days') {
         return Math.max(
           0,
-          Number(item.balanceAmount ??
-            (Number(item.payableAmount || 0) *
+          Number(
+            item.balanceAmount ??
+            (
+              Number(item.payableAmount || 0) *
               Number(item.totalDue || 0) -
-              Number(item.paidAmount || 0)))
+              Number(item.paidAmount || 0)
+            )
+          )
         )
       }
 
       return Math.max(
         0,
         Number(item.payableAmount || 0) -
-          Number(item.paidAmount || 0)
+        Number(item.paidAmount || 0)
       )
     }
 
     return Math.max(
       0,
       Number(item.totalAmount || 0) -
-        Number(item.paidAmount || 0)
+      Number(item.paidAmount || 0)
     )
   }
+
+  // Sort Loan cards first by EMI Start Date
+  const sortedEmis = [...emis].sort((a, b) => {
+    const aIsLoan = (a.type || 'loan') === 'loan'
+    const bIsLoan = (b.type || 'loan') === 'loan'
+
+    if (aIsLoan && !bIsLoan) return -1
+    if (!aIsLoan && bIsLoan) return 1
+
+    if (aIsLoan && bIsLoan) {
+      const dateA = a.startDate
+        ? new Date(a.startDate).getTime()
+        : 0
+
+      const dateB = b.startDate
+        ? new Date(b.startDate).getTime()
+        : 0
+
+      return dateA - dateB
+    }
+
+    return 0
+  })
 
   // Save new EMI
   const handleAddEmi = item => {
@@ -88,45 +121,37 @@ export default function Dashboard() {
           WELCOME TITLE CARD
       ========================= */}
 
+      <section
+        className="relative overflow-hidden rounded-3xl border border-white/80
+        bg-gradient-to-br from-emerald-400 via-blue-200 to-violet-400
+        p-7 shadow-[0_12px_40px_rgba(21,150,106,0.10)]
+        backdrop-blur-xl sm:p-9"
+      >
 
-<section className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br
- from-emerald-400 via-blue-200 to-violet-400 p-7 shadow-[0_12px_40px_rgba(21,150,106,0.10)] 
- backdrop-blur-xl sm:p-9">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-emerald-200/30 blur-3xl" />
 
-  <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full
-   bg-emerald-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-violet-200/30 blur-3xl" />
 
-  <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full 
-bg-violet-200/30 blur-3xl" />
+        <div className="relative space-y-1">
 
-  {/* Existing Welcome Card Content Goes Here */}
+          <h2 className="text-xl font-bold">
+            <span className="finora-gradient-text">
+              Hi {firstName}
+            </span>
+            <span className="ml-1">🤗</span>
+          </h2>
 
+          <h1 className="finora-gradient-text text-3xl font-extrabold tracking-tight">
+            Welcome to FINORA
+          </h1>
 
+        </div>
 
-       
-<div className="space-y-1">
-
-  <h2 className="text-xl font-bold">
-    <span className="finora-gradient-text">
-      Hi {firstName}
-    </span>
-    <span className="ml-1">
-      🤗
-    </span>
-  </h2>
-
-  <h1 className="finora-gradient-text text-3xl font-extrabold tracking-tight">
-    Welcome to FINORA
-  </h1>
-
-</div>
-
-
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="relative mt-2 text-sm text-gray-500">
           Manage your EMI payments easily.
         </p>
 
-        <div className="mt-5 flex items-center gap-2 text-xs text-gray-400">
+        <div className="relative mt-5 flex items-center gap-2 text-xs text-gray-400">
           <CalendarDays size={15} />
 
           {new Date().toLocaleDateString('en-IN', {
@@ -141,45 +166,71 @@ bg-violet-200/30 blur-3xl" />
 
 
       {/* =========================
-          ADD EMI CARD
+          EMI MANAGER CARD
       ========================= */}
 
+      <section
+        className="group relative overflow-hidden rounded-3xl
+        border border-emerald-100/80
+        bg-gradient-to-br from-white to-emerald-300
+        p-6 shadow-[0_8px_30px_rgba(21,150,106,0.07)]
+        backdrop-blur-xl transition-all duration-300
+        hover:scale-[1.01] hover:border-emerald-200
+        hover:shadow-[0_18px_40px_rgba(21,150,106,0.15)]
+        sm:p-7"
+      >
 
-<section className="group relative overflow-hidden rounded-3xl border border-emerald-100/80 
-bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,106,0.07)] backdrop-blur-xl transition-all duration-300 ease-out hover:scale-[1.02] hover:border-emerald-200 hover:shadow-[0_18px_40px_rgba(21,150,106,0.15)] sm:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-emerald-200/30 blur-3xl" />
 
-  <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-emerald-200/30 blur-3xl transition-all duration-300 group-hover:bg-emerald-300/40" />
+        <div className="relative">
 
-  {/* Existing EMI Manager Content Goes Here */}
+          <div className="flex items-center gap-3">
 
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <CreditCard size={23} />
+            </div>
 
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">
+                EMI Manager
+              </h2>
 
-        <div className="flex items-center gap-3">
+              <p className="text-sm text-gray-500">
+                Add and manage your EMI details.
+              </p>
+            </div>
 
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <CreditCard size={23} />
           </div>
 
-          <div>
-            <h2 className="text-lg font-bold text-gray-900">
-              EMI Manager
-            </h2>
+          {/* ACTION BUTTONS */}
 
-            <p className="text-sm text-gray-500">
-              Add and manage your EMI details.
-            </p>
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+
+            <button
+              onClick={() => setShowEmiForm(true)}
+              className="flex flex-1 items-center justify-center gap-2
+              rounded-xl bg-emerald-600 px-4 py-3
+              text-sm font-bold text-white transition-all
+              hover:scale-[1.02] hover:bg-emerald-700"
+            >
+              <Plus size={18} />
+              Add New EMI
+            </button>
+
+            <button
+              onClick={() => navigate('/records')}
+              className="flex flex-1 items-center justify-center gap-2
+              rounded-xl border border-slate-600 bg-slate-800
+              px-4 py-3 text-sm font-bold text-white
+              transition-all hover:scale-[1.02] hover:bg-slate-700"
+            >
+              <History size={18} />
+              View Records
+            </button>
+
           </div>
 
         </div>
-
-        <button
-          onClick={() => setShowEmiForm(true)}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl backdrop-blur-xl 
-          bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition-all hover:bg-emerald-700 hover:scale-[1.02]"
-        >
-          <Plus size={18} />
-          Add New EMI
-        </button>
 
       </section>
 
@@ -211,11 +262,11 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
         {/* EMI GRID */}
 
-        {emis.length > 0 ? (
+        {sortedEmis.length > 0 ? (
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-            {emis.map(item => {
+            {sortedEmis.map(item => {
 
               const pending = getPendingAmount(item)
 
@@ -225,18 +276,38 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
               const isFinance =
                 item.type === 'finance'
 
-              const paymentAmount =
-                isLoan
-                  ? item.emiAmount
-                  : item.payableAmount
+              const paymentAmount = isLoan
+                ? item.emiAmount
+                : item.payableAmount
 
               const canRecord = pending > 0
+
+              // Different gradient for each EMI type
+              const cardGradient = isLoan
+                ? 'border-indigo-200 bg-gradient-to-br from-blue-200 via-indigo-100 to-violet-200'
+                : isFinance
+                  ? 'border-teal-200 bg-gradient-to-br from-teal-200 via-emerald-100 to-cyan-200'
+                  : 'border-orange-200 bg-gradient-to-br from-amber-200 via-orange-100 to-rose-200'
+
+              const iconStyle = isLoan
+                ? 'bg-indigo-100 text-indigo-700'
+                : isFinance
+                  ? 'bg-teal-100 text-teal-700'
+                  : 'bg-orange-100 text-orange-700'
+
+              const badgeStyle = isLoan
+                ? 'bg-indigo-100 text-indigo-700'
+                : isFinance
+                  ? 'bg-teal-100 text-teal-700'
+                  : 'bg-orange-100 text-orange-700'
 
               return (
 
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+                  className={`relative overflow-hidden rounded-2xl border ${cardGradient}
+                  p-5 shadow-sm transition-all duration-300
+                  hover:-translate-y-1 hover:shadow-lg`}
                 >
 
                   {/* CARD HEADER */}
@@ -245,7 +316,7 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
                     <div className="flex items-center gap-3">
 
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                      <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconStyle}`}>
                         <Wallet size={21} />
                       </div>
 
@@ -255,7 +326,7 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
                           {item.name}
                         </h3>
 
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs text-gray-600">
                           {isLoan
                             ? item.lender || 'Loan'
                             : isFinance
@@ -267,7 +338,7 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
                     </div>
 
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-700">
+                    <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${badgeStyle}`}>
                       {item.type || 'Loan'}
                     </span>
 
@@ -278,9 +349,9 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
                   <div className="mt-5 grid grid-cols-2 gap-3">
 
-                    <div className="rounded-xl bg-gray-50 p-3">
+                    <div className="rounded-xl bg-white/60 p-3 backdrop-blur-sm">
 
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-gray-600">
                         {isLoan ? 'Monthly EMI' : 'Payment Amount'}
                       </p>
 
@@ -290,13 +361,13 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
                     </div>
 
-                    <div className="rounded-xl bg-rose-50 p-3">
+                    <div className="rounded-xl bg-rose-100/80 p-3">
 
-                      <p className="text-xs text-rose-600">
+                      <p className="text-xs text-rose-700">
                         Pending Amount
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-rose-700">
+                      <p className="mt-1 text-lg font-bold text-rose-800">
                         {money(pending)}
                       </p>
 
@@ -307,89 +378,95 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
                   {/* EXTRA DETAILS */}
 
-                  <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+                  <div className="mt-4 space-y-3 border-t border-gray-400/20 pt-4">
 
                     {isLoan && (
 
                       <>
-                        <div className="flex justify-between text-sm">
 
-                          <span className="text-gray-500">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">
                             Loan Amount
                           </span>
 
-                          <span className="font-semibold text-gray-800">
+                          <span className="font-semibold text-gray-900">
                             {money(item.loanAmount)}
                           </span>
-
                         </div>
 
                         <div className="flex justify-between text-sm">
-
-                          <span className="text-gray-500">
+                          <span className="text-gray-600">
                             Installments
                           </span>
 
-                          <span className="font-semibold text-gray-800">
+                          <span className="font-semibold text-gray-900">
                             {item.paidInstallments || 0} / {item.tenure}
                           </span>
-
                         </div>
 
                         <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">
+                            EMI Start Date
+                          </span>
 
-                          <span className="text-gray-500">
+                          <span className="font-semibold text-gray-900">
+                            {formatDate(item.startDate)}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">
                             Next Payment
                           </span>
 
-                          <span className="font-semibold text-gray-800">
+                          <span className="font-semibold text-gray-900">
                             {formatDate(item.nextDate)}
                           </span>
-
                         </div>
+
                       </>
 
                     )}
+
 
                     {isFinance && (
 
                       <>
-                        <div className="flex justify-between text-sm">
 
-                          <span className="text-gray-500">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">
                             Total Amount
                           </span>
 
-                          <span className="font-semibold text-gray-800">
+                          <span className="font-semibold text-gray-900">
                             {money(item.totalAmount)}
                           </span>
-
                         </div>
 
                         <div className="flex justify-between text-sm">
-
-                          <span className="text-gray-500">
+                          <span className="text-gray-600">
                             Paid Amount
                           </span>
 
-                          <span className="font-semibold text-emerald-600">
+                          <span className="font-semibold text-teal-700">
                             {money(item.paidAmount)}
                           </span>
-
                         </div>
+
                       </>
 
                     )}
+
 
                     {!isLoan && !isFinance && (
 
                       <div className="flex justify-between text-sm">
 
-                        <span className="text-gray-500">
+                        <span className="text-gray-600">
                           Start Date
                         </span>
 
-                        <span className="font-semibold text-gray-800">
+                        <span className="font-semibold text-gray-900">
                           {formatDate(item.startDate)}
                         </span>
 
@@ -405,7 +482,12 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
                   <button
                     disabled={!canRecord}
                     onClick={() => setSelectedEmi(item)}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+                    className="mt-5 flex w-full items-center justify-center gap-2
+                    rounded-xl bg-emerald-600 px-4 py-3
+                    text-sm font-bold text-white transition-all
+                    hover:bg-emerald-700
+                    disabled:cursor-not-allowed
+                    disabled:bg-gray-300 disabled:text-gray-500"
                   >
 
                     {canRecord ? (
@@ -450,7 +532,7 @@ bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,1
 
             <button
               onClick={() => setShowEmiForm(true)}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
             >
               <Plus size={17} />
               Add EMI
