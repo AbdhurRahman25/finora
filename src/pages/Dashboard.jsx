@@ -1,460 +1,496 @@
 
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   Plus,
-  Wallet,
   CreditCard,
-  ArrowRight,
-  CalendarClock,
+  CalendarDays,
+  Wallet,
+  CheckCircle2,
 } from 'lucide-react'
+
+import { useFinance } from '../context/FinanceContext'
+import { getProfile } from '../components/ProfileSetup'
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  Bar,
-  BarChart,
-  Cell,
-} from 'recharts'
-import { useFinance, useFinanceSummary } from '../context/FinanceContext'
-import {
-  money,
-  todayISO,
-  monthKey,
   getEmiStats,
+  money,
   formatDate,
 } from '../utils/finance'
-import { getProfile } from '../components/ProfileSetup'
-import StatCard from '../components/StatCard'
-import TransactionForm from '../components/TransactionForm'
+
+import EmiForm from '../components/EmiForm'
+import EmiPaymentForm from '../components/EmiPaymentForm'
 
 export default function Dashboard() {
-  const { transactions, emis, addTransaction } = useFinance()
-  const summary = useFinanceSummary()
-  const [showAdd, setShowAdd] = useState(false)
+  const {
+    emis,
+    addEmi,
+    recordEmiPayment,
+  } = useFinance()
+
+  const [showEmiForm, setShowEmiForm] = useState(false)
+  const [selectedEmi, setSelectedEmi] = useState(null)
 
   const profile = getProfile()
-  const currentMonth = monthKey(todayISO())
 
-  const monthly = transactions.filter(
-    transaction => monthKey(transaction.date) === currentMonth
-  )
+  // Get user's first name
+  const firstName = profile?.name
+    ? profile.name.trim().split(/\s+/)[0]
+    : 'User'
 
-  const chartData = useMemo(
-    () =>
-      Array.from({ length: 6 }, (_, index) => {
-        const date = new Date()
-        date.setDate(1)
-        date.setMonth(date.getMonth() - (5 - index))
+  // Calculate EMI pending amount
+  const getPendingAmount = item => {
+    if ((item.type || 'loan') === 'loan') {
+      return getEmiStats(item).pendingAmount
+    }
 
-        const key = `${date.getFullYear()}-${String(
-          date.getMonth() + 1
-        ).padStart(2, '0')}`
-
-        const list = transactions.filter(
-          transaction => monthKey(transaction.date) === key
+    if (item.type === 'finance') {
+      if (item.frequency === '15 Days') {
+        return Math.max(
+          0,
+          Number(item.balanceAmount ??
+            (Number(item.payableAmount || 0) *
+              Number(item.totalDue || 0) -
+              Number(item.paidAmount || 0)))
         )
+      }
 
-        return {
-          month: date.toLocaleDateString('en-IN', { month: 'short' }),
-          Income: list
-            .filter(transaction => transaction.type === 'income')
-            .reduce((total, transaction) => total + Number(transaction.amount || 0), 0),
-          Expense: list
-            .filter(transaction => transaction.type === 'expense')
-            .reduce((total, transaction) => total + Number(transaction.amount || 0), 0),
-        }
-      }),
-    [transactions]
-  )
+      return Math.max(
+        0,
+        Number(item.payableAmount || 0) -
+          Number(item.paidAmount || 0)
+      )
+    }
 
-  const recent = [...transactions]
-    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-    .slice(0, 5)
+    return Math.max(
+      0,
+      Number(item.totalAmount || 0) -
+        Number(item.paidAmount || 0)
+    )
+  }
 
-  const activeLoans = emis.filter(
-    item =>
-      (item.type || 'loan') === 'loan' &&
-      getEmiStats(item).balanceTenure > 0
-  )
+  // Save new EMI
+  const handleAddEmi = item => {
+    addEmi(item)
+    setShowEmiForm(false)
+  }
 
-  const categoryData = Object.entries(
-    monthly
-      .filter(transaction => transaction.type === 'expense')
-      .reduce((result, transaction) => {
-        result[transaction.category] =
-          (result[transaction.category] || 0) + Number(transaction.amount || 0)
-        return result
-      }, {})
-  ).map(([name, value]) => ({ name, value }))
+  // Record EMI payment
+  const handleRecordPayment = payment => {
+    if (!selectedEmi) return
 
-  const colors = [
-    '#32c997',
-    '#6d8df5',
-    '#e9a65b',
-    '#c084fc',
-    '#f07891',
-    '#58b9d4',
-  ]
+    recordEmiPayment(selectedEmi.id, payment)
+    setSelectedEmi(null)
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm text-slate-400">
-            Here is your financial snapshot
-          </p>
-          <h2 className="mt-1 font-[Manrope] text-2xl font-extrabold sm:text-3xl">
-            {profile?.name ? `Hello, ${profile.name}` : 'Good to see you'}
-            <span className="ml-2 text-emerald-400">👋</span>
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            {new Date().toLocaleDateString('en-IN', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
-          </p>
+
+      {/* =========================
+          WELCOME TITLE CARD
+      ========================= */}
+
+
+<section className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br
+ from-emerald-400 via-blue-200 to-violet-400 p-7 shadow-[0_12px_40px_rgba(21,150,106,0.10)] 
+ backdrop-blur-xl sm:p-9">
+
+  <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full
+   bg-emerald-200/30 blur-3xl" />
+
+  <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full 
+bg-violet-200/30 blur-3xl" />
+
+  {/* Existing Welcome Card Content Goes Here */}
+
+
+
+       
+<div className="space-y-1">
+
+  <h2 className="text-xl font-bold">
+    <span className="finora-gradient-text">
+      Hi {firstName}
+    </span>
+    <span className="ml-1">
+      🤗
+    </span>
+  </h2>
+
+  <h1 className="finora-gradient-text text-3xl font-extrabold tracking-tight">
+    Welcome to FINORA
+  </h1>
+
+</div>
+
+
+        <p className="mt-2 text-sm text-gray-500">
+          Manage your EMI payments easily.
+        </p>
+
+        <div className="mt-5 flex items-center gap-2 text-xs text-gray-400">
+          <CalendarDays size={15} />
+
+          {new Date().toLocaleDateString('en-IN', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
         </div>
 
-        <button className="btn-primary w-fit" onClick={() => setShowAdd(true)}>
-          <Plus size={17} /> Add transaction
+      </section>
+
+
+      {/* =========================
+          ADD EMI CARD
+      ========================= */}
+
+
+<section className="group relative overflow-hidden rounded-3xl border border-emerald-100/80 
+bg-gradient-to-br from-white to-emerald-300 p-6 shadow-[0_8px_30px_rgba(21,150,106,0.07)] backdrop-blur-xl transition-all duration-300 ease-out hover:scale-[1.02] hover:border-emerald-200 hover:shadow-[0_18px_40px_rgba(21,150,106,0.15)] sm:p-7">
+
+  <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-emerald-200/30 blur-3xl transition-all duration-300 group-hover:bg-emerald-300/40" />
+
+  {/* Existing EMI Manager Content Goes Here */}
+
+
+
+        <div className="flex items-center gap-3">
+
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <CreditCard size={23} />
+          </div>
+
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">
+              EMI Manager
+            </h2>
+
+            <p className="text-sm text-gray-500">
+              Add and manage your EMI details.
+            </p>
+          </div>
+
+        </div>
+
+        <button
+          onClick={() => setShowEmiForm(true)}
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl backdrop-blur-xl 
+          bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition-all hover:bg-emerald-700 hover:scale-[1.02]"
+        >
+          <Plus size={18} />
+          Add New EMI
         </button>
-      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="This Month Balance"
-          value={money(summary.balance)}
-          hint="Opening balance + income − expenses"
-          type="balance"
-          icon={Wallet}
-        />
-        <StatCard
-          title="Total Income"
-          value={money(summary.income)}
-          hint="Income received this month"
-          type="income"
-          icon={ArrowDownLeft}
-        />
-        <StatCard
-          title="Total Expenses"
-          value={money(summary.expenses)}
-          hint="Expenses recorded this month"
-          type="expense"
-          icon={ArrowUpRight}
-        />
-        <StatCard
-          title="Past Month Closing Balance"
-          value={money(summary.previousBalance)}
-          hint="Previous month's calculated balance"
-          type="neutral"
-          icon={CreditCard}
-        />
-        <StatCard
-          title="Monthly EMI Commitment"
-          value={money(summary.monthlyEmi)}
-          hint={`${summary.activeEmis} active Loan accounts`}
-          type="neutral"
-          icon={CreditCard}
-        />
-      </div>
+      </section>
 
-      <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
-        <section className="panel p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <h3 className="font-[Manrope] font-bold">Cash Flow</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Income vs expenses · Last 6 months
-              </p>
-            </div>
-            <span className="rounded-lg bg-[#0d1728] px-3 py-1.5 text-xs text-slate-400">
-              6 months
-            </span>
-          </div>
 
-          <div className="h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={chartData}
-                margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="incomeFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#32c997" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="#32c997" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="expenseFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f07891" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#f07891" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#26354b" strokeDasharray="3 5" vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fill: '#8190a6', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: '#8190a6', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={value =>
-                    value >= 1000 ? `₹${value / 1000}k` : value
-                  }
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: '#142137',
-                    border: '1px solid #34445d',
-                    borderRadius: 12,
-                    color: '#fff',
-                  }}
-                  formatter={value => money(value)}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Income"
-                  stroke="#32c997"
-                  strokeWidth={2.5}
-                  fill="url(#incomeFill)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Expense"
-                  stroke="#f07891"
-                  strokeWidth={2.5}
-                  fill="url(#expenseFill)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+      {/* =========================
+          EMI RECORDS
+      ========================= */}
 
-          <div className="mt-3 flex gap-5 text-xs">
-            <span className="flex items-center gap-2 text-slate-400">
-              <i className="h-2 w-2 rounded-full bg-emerald-400" /> Income
-            </span>
-            <span className="flex items-center gap-2 text-slate-400">
-              <i className="h-2 w-2 rounded-full bg-rose-400" /> Expenses
-            </span>
-          </div>
-        </section>
+      <section className="space-y-4">
 
-        <section className="panel p-5 sm:p-6">
-          <div className="mb-4">
-            <h3 className="font-[Manrope] font-bold">Expense Breakdown</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Category-wise · This month
+        <div className="flex items-center justify-between">
+
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">
+              Your EMI Records
+            </h2>
+
+            <p className="mt-1 text-xs text-gray-500">
+              All your EMI entries in one place.
             </p>
           </div>
 
-          {categoryData.length ? (
-            <>
-              <div className="h-[190px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={categoryData}
-                    layout="vertical"
-                    margin={{ left: 0, right: 12 }}
-                  >
-                    <XAxis type="number" hide />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={88}
-                      tick={{ fill: '#aab6c8', fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: '#142137',
-                        border: '1px solid #34445d',
-                        borderRadius: 12,
-                      }}
-                      formatter={value => money(value)}
-                    />
-                    <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-                      {categoryData.map((item, index) => (
-                        <Cell
-                          key={item.name}
-                          fill={colors[index % colors.length]}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="mt-2 text-xs text-slate-500">
-                {categoryData.length} spending categories
-              </p>
-            </>
-          ) : (
-            <div className="flex h-[220px] items-center justify-center text-sm text-slate-500">
-              No expenses recorded this month
-            </div>
-          )}
-        </section>
-      </div>
+          <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+            {emis.length} Records
+          </span>
 
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
-        <section className="panel p-5 sm:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="font-[Manrope] font-bold">Recent Transactions</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Your latest money activity
-              </p>
-            </div>
-            <Link
-              to="/transactions"
-              className="flex items-center gap-1 text-xs font-bold text-emerald-300"
-            >
-              View all <ArrowRight size={14} />
-            </Link>
-          </div>
+        </div>
 
-          {recent.length ? (
-            <div>
-              {recent.map(transaction => (
-                <div
-                  key={transaction.id}
-                  className="table-row flex items-center gap-3 py-3 last:border-0"
-                >
-                  <div
-                    className={`rounded-xl p-2.5 ${
-                      transaction.type === 'income'
-                        ? 'bg-emerald-400/10 text-emerald-300'
-                        : 'bg-rose-400/10 text-rose-300'
-                    }`}
-                  >
-                    {transaction.type === 'income' ? (
-                      <ArrowDownLeft size={18} />
-                    ) : (
-                      <ArrowUpRight size={18} />
-                    )}
-                  </div>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-200">
-                      {transaction.title}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {transaction.category} · {formatDate(transaction.date)}
-                    </p>
-                  </div>
+        {/* EMI GRID */}
 
-                  <p
-                    className={`text-sm font-bold ${
-                      transaction.type === 'income'
-                        ? 'text-emerald-300'
-                        : 'text-slate-200'
-                    }`}
-                  >
-                    {transaction.type === 'income' ? '+' : '−'}
-                    {money(transaction.amount)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="py-10 text-center text-sm text-slate-500">
-              No transactions yet. Add your first transaction.
-            </p>
-          )}
-        </section>
+        {emis.length > 0 ? (
 
-        <section className="panel p-5 sm:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="font-[Manrope] font-bold">Loan Overview</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Your active loan commitments
-              </p>
-            </div>
-            <Link to="/emi" className="text-xs font-bold text-emerald-300">
-              Manage
-            </Link>
-          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-          {activeLoans.length ? (
-            activeLoans.slice(0, 3).map(item => {
-              const stats = getEmiStats(item)
-              const percent = stats.totalPayable
-                ? Math.min(100, (stats.paidAmount / stats.totalPayable) * 100)
-                : 0
+            {emis.map(item => {
+
+              const pending = getPendingAmount(item)
+
+              const isLoan =
+                (item.type || 'loan') === 'loan'
+
+              const isFinance =
+                item.type === 'finance'
+
+              const paymentAmount =
+                isLoan
+                  ? item.emiAmount
+                  : item.payableAmount
+
+              const canRecord = pending > 0
 
               return (
-                <div key={item.id} className="mb-5 last:mb-0">
-                  <div className="flex justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold">{item.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {item.lender || 'Lender not specified'}
-                      </p>
+
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+                >
+
+                  {/* CARD HEADER */}
+
+                  <div className="flex items-start justify-between">
+
+                    <div className="flex items-center gap-3">
+
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                        <Wallet size={21} />
+                      </div>
+
+                      <div>
+
+                        <h3 className="font-bold text-gray-900">
+                          {item.name}
+                        </h3>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          {isLoan
+                            ? item.lender || 'Loan'
+                            : isFinance
+                              ? `${item.frequency} Finance`
+                              : 'Other EMI'}
+                        </p>
+
+                      </div>
+
                     </div>
-                    <p className="text-sm font-bold">
-                      {money(item.emiAmount)}
-                      <span className="text-xs font-normal text-slate-500">/mo</span>
-                    </p>
-                  </div>
 
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#0b1525]">
-                    <div
-                      className="h-full rounded-full bg-emerald-400"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-
-                  <div className="mt-1.5 flex justify-between text-[11px] text-slate-500">
-                    <span>
-                      {stats.paidInstallments}/{item.tenure} installments paid
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-700">
+                      {item.type || 'Loan'}
                     </span>
-                    <span>{stats.balanceTenure} left</span>
+
                   </div>
+
+
+                  {/* CARD DETAILS */}
+
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+
+                    <div className="rounded-xl bg-gray-50 p-3">
+
+                      <p className="text-xs text-gray-500">
+                        {isLoan ? 'Monthly EMI' : 'Payment Amount'}
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-gray-900">
+                        {money(paymentAmount || 0)}
+                      </p>
+
+                    </div>
+
+                    <div className="rounded-xl bg-rose-50 p-3">
+
+                      <p className="text-xs text-rose-600">
+                        Pending Amount
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-rose-700">
+                        {money(pending)}
+                      </p>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* EXTRA DETAILS */}
+
+                  <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+
+                    {isLoan && (
+
+                      <>
+                        <div className="flex justify-between text-sm">
+
+                          <span className="text-gray-500">
+                            Loan Amount
+                          </span>
+
+                          <span className="font-semibold text-gray-800">
+                            {money(item.loanAmount)}
+                          </span>
+
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+
+                          <span className="text-gray-500">
+                            Installments
+                          </span>
+
+                          <span className="font-semibold text-gray-800">
+                            {item.paidInstallments || 0} / {item.tenure}
+                          </span>
+
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+
+                          <span className="text-gray-500">
+                            Next Payment
+                          </span>
+
+                          <span className="font-semibold text-gray-800">
+                            {formatDate(item.nextDate)}
+                          </span>
+
+                        </div>
+                      </>
+
+                    )}
+
+                    {isFinance && (
+
+                      <>
+                        <div className="flex justify-between text-sm">
+
+                          <span className="text-gray-500">
+                            Total Amount
+                          </span>
+
+                          <span className="font-semibold text-gray-800">
+                            {money(item.totalAmount)}
+                          </span>
+
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+
+                          <span className="text-gray-500">
+                            Paid Amount
+                          </span>
+
+                          <span className="font-semibold text-emerald-600">
+                            {money(item.paidAmount)}
+                          </span>
+
+                        </div>
+                      </>
+
+                    )}
+
+                    {!isLoan && !isFinance && (
+
+                      <div className="flex justify-between text-sm">
+
+                        <span className="text-gray-500">
+                          Start Date
+                        </span>
+
+                        <span className="font-semibold text-gray-800">
+                          {formatDate(item.startDate)}
+                        </span>
+
+                      </div>
+
+                    )}
+
+                  </div>
+
+
+                  {/* RECORD EMI BUTTON */}
+
+                  <button
+                    disabled={!canRecord}
+                    onClick={() => setSelectedEmi(item)}
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+                  >
+
+                    {canRecord ? (
+                      <>
+                        <CheckCircle2 size={17} />
+                        Record EMI
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={17} />
+                        Completed
+                      </>
+                    )}
+
+                  </button>
+
                 </div>
+
               )
-            })
-          ) : (
-            <div className="py-8 text-center">
-              <CreditCard className="mx-auto mb-2 text-slate-600" />
-              <p className="text-sm text-slate-500">No Loan added yet</p>
-              <Link
-                to="/emi"
-                className="mt-3 inline-block text-xs font-bold text-emerald-300"
-              >
-                Add your first Loan
-              </Link>
-            </div>
-          )}
 
-          <div className="mt-5 rounded-xl bg-[#0d1728] p-3">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <CalendarClock size={15} />
-              Active monthly Loan EMI total
-            </div>
-            <p className="mt-1 text-xl font-extrabold text-white">
-              {money(summary.monthlyEmi)}
-            </p>
+            })}
+
           </div>
-        </section>
-      </div>
 
-      {showAdd && (
-        <TransactionForm
-          onClose={() => setShowAdd(false)}
-          onSave={addTransaction}
+        ) : (
+
+          /* EMPTY STATE */
+
+          <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-12 text-center">
+
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CreditCard size={27} />
+            </div>
+
+            <h3 className="mt-4 font-bold text-gray-900">
+              No EMI Records Yet
+            </h3>
+
+            <p className="mt-2 text-sm text-gray-500">
+              Add your first EMI to get started.
+            </p>
+
+            <button
+              onClick={() => setShowEmiForm(true)}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+            >
+              <Plus size={17} />
+              Add EMI
+            </button>
+
+          </div>
+
+        )}
+
+      </section>
+
+
+      {/* =========================
+          ADD EMI MODAL
+      ========================= */}
+
+      {showEmiForm && (
+
+        <EmiForm
+          onClose={() => setShowEmiForm(false)}
+          onSave={handleAddEmi}
         />
+
       )}
+
+
+      {/* =========================
+          RECORD EMI MODAL
+      ========================= */}
+
+      {selectedEmi && (
+
+        <EmiPaymentForm
+          emi={selectedEmi}
+          onClose={() => setSelectedEmi(null)}
+          onSave={handleRecordPayment}
+        />
+
+      )}
+
     </div>
   )
 }

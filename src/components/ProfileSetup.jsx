@@ -84,10 +84,7 @@ export default function ProfileSetup({ onComplete, initialProfile = null, onClos
           <label className="block space-y-2 text-sm text-slate-300">
             Mobile Number
             <div className="relative">
-              <Phone
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
-              />
+             
               <input
                 className="field pl-10"
                 type="tel"
